@@ -35,7 +35,7 @@ class Block(nn.Module):
 def main():
     global H
     parser = argparse.ArgumentParser()
-    parser.add_argument("--run", choices=["samples", "repeat", "confirm", "test1", "test2", "location1", "location2", "guard1", "guard2", "wide1", "wide2"], default="samples")
+    parser.add_argument("--run", choices=["samples", "repeat", "confirm", "test1", "test2", "location1", "location2", "guard1", "guard2", "wide1", "wide2", "wide3", "wide4", "wide5"], default="samples")
     args = parser.parse_args()
     if args.run.startswith("wide"):
         H = 2048
@@ -43,7 +43,8 @@ def main():
         raise RuntimeError("CUDA is required. No CPU fallback for GPU calibration.")
     torch.manual_seed(42)
     model = nn.Sequential(*(Block() for _ in range(DEPTH))).cuda().half().train()
-    lengths = sorted(TRAIN + HOLDOUT)
+    prospective = args.run in {"wide3", "wide4", "wide5"}
+    lengths = [512] if prospective else sorted(TRAIN + HOLDOUT)
     tensors = {}
     for s in lengths:
         x = torch.randn(1, s, H, device="cuda", dtype=torch.float16, requires_grad=True)
@@ -73,7 +74,7 @@ def main():
     for _ in range(10):
         for s in lengths:
             step(s)
-    for _ in range(REPEATS):
+    for _ in range(84 if prospective else REPEATS):
         rng.shuffle(lengths)
         for s in lengths:
             samples[s].append(step(s))
@@ -81,6 +82,9 @@ def main():
                cuda=torch.version.cuda, dtype="fp16", depth=DEPTH, hidden=H,
                train=TRAIN, holdout=HOLDOUT,
                columns=["forward_ms", "backward_ms", "retained_bytes"], samples=samples)
+    if prospective:
+        del out["train"], out["holdout"]
+        out["probe_count"] = 21
     for s in sorted(lengths):
         print(s, [statistics.median(col) for col in zip(*samples[s])])
     Path(__file__).with_name(args.run + ".json").write_text(

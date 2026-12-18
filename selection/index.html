@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ParaSim · 策略切换</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142c40;background:#eff2f4;font:15px/1.6 "Microsoft YaHei UI",sans-serif}
+header{background:#142c40;color:white;padding:16px 5%;display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+header b{font:bold 23px Consolas}header a{color:#75e2c7}
+main{max-width:1060px;width:94%;margin:24px auto}h1{font-size:25px;margin:0}p{margin:7px 0 16px;color:#536b7d}
+section{background:white;border:1px solid #d8e0e5;border-radius:10px;margin:14px 0;padding:18px 22px}
+.controls{display:flex;gap:14px;flex-wrap:wrap;align-items:center}label{font-size:13px;color:#456175;flex:1;min-width:100px}
+label:first-child{flex:1.7;min-width:165px}select{width:100%;display:block;background:white;color:#142c40;padding:7px;border:1px solid #bbcbd4;border-radius:6px;margin-top:4px}
+.scroll{overflow:auto}svg,table{width:100%;min-width:650px}svg{display:block;font:13px Consolas,monospace}
+table{text-align:right;border-collapse:collapse}th,td{border-bottom:1px solid #e5ebee;padding:9px}
+td{font:15px Consolas,monospace}td:first-child,th:first-child{text-align:left}th,td:first-child{font:14px "Microsoft YaHei UI",sans-serif}
+#impact{background:#e7f6f0;color:#16564a;padding:12px;margin:12px 0 0}
+small{color:#546a7c}a{color:#126759}footer{display:flex;gap:18px;flex-wrap:wrap}
+#notice{color:#985022;margin:0}h2{font-size:16px;margin:0 0 12px}
+</style>
+<header><b>ParaSim</b><a href="../index.html#scale">规模实验</a><a href="../adaptive/index.html">分层压力测试</a></header>
+<main>
+<h1>波动发生后，值得重新分层吗？</h1>
+<p>先观察 21 轮，再为后续 63 轮选择方案。滚动策略每 21 轮重新决策，只使用刚结束的窗口。</p>
+<section class="controls">
+<label>波动情景<select id="state"><option value="original">原始单卡采样</option><option value="persistent">合成 · 持续慢轮次</option><option value="late">合成 · 后续出现</option><option value="recovered">合成 · 探测后恢复</option></select></label>
+<label>采样进程<select id="run"><option>wide3</option><option>wide4</option><option>wide5</option></select></label>
+<label>阶段数<select id="stages"><option>16</option><option>8</option><option>4</option></select></label>
+<label>调度<select id="mode"><option>1F1B</option><option>GPipe</option></select></label>
+<label>微批数<select id="batches"><option>2</option><option>8</option></select></label>
+<label>预测位置<select id="pred"><option value="0">GPU 0</option><option value="2">GPU 2</option></select></label>
+</section>
+<section><h2>阶段耗时倍率和滚动决策</h2>
+<p id="notice"></p>
+<div class="scroll"><svg role="img" aria-label="四个窗口的采样序列及选出的分层方法" viewBox="0 0 940 198"></svg></div>
+<small>倍率相对于探测窗口中位数。每段下方标注轮次，虚线表示 1 倍。窗口标题为当期执行的方案。</small>
+</section>
+<section><h2>未来 63 轮的加权尾部耗时</h2>
+<div class="scroll"><table><thead><tr><th>决策方式</th><th>尾部耗时 ms</th><th>相对一次决策的降幅</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="impact" aria-live="polite"></p>
+<p id="overall"></p>
+<small>各实际位置先分别计算最慢 20% 轮次的平均耗时，再按定位命中率 75% 加权。迁移按模型状态逐层串行直传、带宽 25 GB/s 估算，停顿计入切换后第一轮。所有多卡耗时均为模拟。</small></section>
+<footer><a href="results.csv">原始回放结果</a><a href="stress.csv">合成压力测试</a><a href="online.csv">滚动策略明细</a><a href="sensitivity.csv">倍率扫描</a></footer>
+</main>
+<script src="data.js"></script><script src="ui.js"></script>
+</html>

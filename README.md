@@ -8,6 +8,12 @@ A dependency-free pipeline training simulator for heterogeneous accelerators. Co
 
 ![ParaSim 默认配置与流水线时间轴](preview.png)
 
+## 策略切换与迁移成本
+
+[交互演示](selection/index.html) · [时间顺序验证与压力实验](selection/README.md)
+
+用 21 轮单卡观测选择方案，再用后续 63 轮验证。三轮新采样都保留了无波动优化。另设合成慢轮次，比较直接切换与先估计迁移成本的差异。
+
 ## 规模实验
 
 [打开规模实验](index.html#scale) · [方法和结果](scale/README.md) · [下载数据](scale/results.csv)
