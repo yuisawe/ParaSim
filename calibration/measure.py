@@ -26,16 +26,19 @@ class Block(nn.Module):
                                 nn.GELU(), nn.Linear(4 * H, H, bias=False))
 
     def forward(self, x):
-        q, k, v = self.qkv(self.norm(x)).view(1, -1, 3, 16, 64).permute(2, 0, 3, 1, 4)
+        q, k, v = self.qkv(self.norm(x)).view(1, -1, 3, H // 64, 64).permute(2, 0, 3, 1, 4)
         y = F.scaled_dot_product_attention(q, k, v, is_causal=True)
         x = x + self.proj(y.transpose(1, 2).reshape_as(x))
         return x + self.ff(x)
 
 
 def main():
+    global H
     parser = argparse.ArgumentParser()
-    parser.add_argument("--run", choices=["samples", "repeat", "confirm", "test1", "test2", "location1", "location2", "guard1", "guard2"], default="samples")
+    parser.add_argument("--run", choices=["samples", "repeat", "confirm", "test1", "test2", "location1", "location2", "guard1", "guard2", "wide1", "wide2"], default="samples")
     args = parser.parse_args()
+    if args.run.startswith("wide"):
+        H = 2048
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA is required. No CPU fallback for GPU calibration.")
     torch.manual_seed(42)

@@ -8,6 +8,12 @@ A dependency-free pipeline training simulator for heterogeneous accelerators. Co
 
 ![ParaSim 默认配置与流水线时间轴](preview.png)
 
+## 规模实验
+
+[打开规模实验](index.html#scale) · [方法和结果](scale/README.md) · [下载数据](scale/results.csv)
+
+在实验台切换至「规模实验」，可回放 32、64、128 层模型的 24 组模拟。尾部优化相比动态规划平均减少 4.23% 的尾部耗时，但比相同预算的无波动优化平均慢 0.90%。该结果来自单卡相对波动驱动的多阶段模拟。
+
 ## 分层压力测试
 
 [离线交互实验](adaptive/index.html) · [方法、区间判据与验证](adaptive/README.md)

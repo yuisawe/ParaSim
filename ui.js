@@ -60,4 +60,29 @@ el("download").onclick = () => {
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 };
-run();
+function chooseExperiment() {
+  const scale=el("view").value==="scale";
+  el("controls").hidden=scale;
+  el("scale").hidden=!scale;
+  document.querySelector(".layout").classList.toggle("expanded",scale);
+  if (!scale) return run();
+  const entry=cases.find(({c,mode,pred})=>c.speeds.length===+el("size").value &&
+    c.batches===+el("micro").value && mode===el("schedule").value && pred===+el("source").value);
+  const {c,mode,stats,tests,path,control}=entry;
+  const names=["动态规划","无波动优化","尾部优化"];
+  const picked=+el("trace").value;
+  const simulations=[path[0],control,path.at(-1)].map(t=>ParaSim.simulate(c,mode,t.split));
+  const row=(i,fields)=>'<tr class="'+(i===picked?"active":"")+'"><td>'+fields.join("</td><td>")+'</td></tr>';
+  el("held").innerHTML=tests.map(({mean,tail},i)=>row(i,[names[i],fmt(mean),fmt(tail),
+    i?pct(1-tail/tests[0].tail):"—"])).join("");
+  el("summary").textContent="尾部优化访问了 "+stats.visited.toLocaleString()+" 个划分，完成 "+
+    stats.scored.toLocaleString()+" 次完整评分。显存过滤前共有 "+BigInt(stats.space).toLocaleString()+
+    " 种划分。隐藏维度 2048，每卡 24 GiB，单向带宽 25 GB/s。";
+  el("rows").innerHTML=simulations.map((r,i)=>row(i,[names[i],r.split.join(" / "),fmt(r.ms),pct(r.utilization),fmt(r.peak)])).join("");
+  render(c,simulations[picked],names[picked]);
+  snapshot=JSON.stringify({...JSON.parse(snapshot),experiment:entry},null,2);
+  el("out").hidden=false;
+}
+for(const select of document.querySelectorAll("#view,#scale select")) select.onchange=chooseExperiment;
+if (location.hash==="#scale") el("view").value="scale";
+chooseExperiment();
