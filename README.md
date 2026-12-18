@@ -8,6 +8,12 @@ A dependency-free pipeline training simulator for heterogeneous accelerators. Co
 
 ![ParaSim 默认配置与流水线时间轴](preview.png)
 
+## 性能波动实验
+
+[实验结果和反例](risk/README.md) · [离线交互对比](risk/index.html)
+
+用 RTX 4060 Laptop 的相对耗时波动驱动四阶段模拟。调节波动位置的预测命中率，查看均值优先、尾部优先和位置加权三种方法的取舍。第二批独立采样中，按 75% 命中率评估时，均值优先的加权尾部耗时最低。
+
 ## 研究问题
 
 最小化最慢阶段的计算时间，能否同时最小化有限微批下整轮训练的时间？流水线启动、排空和传输都会影响结果。我们固定设备顺序和调度方式，用同一模拟器枚举全部连续切分，检验分层算法与模拟最优值的差距。

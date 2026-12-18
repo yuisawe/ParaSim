@@ -34,7 +34,7 @@ class Block(nn.Module):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--run", choices=["samples", "repeat", "confirm"], default="samples")
+    parser.add_argument("--run", choices=["samples", "repeat", "confirm", "test1", "test2", "location1", "location2"], default="samples")
     args = parser.parse_args()
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA is required. No CPU fallback for GPU calibration.")

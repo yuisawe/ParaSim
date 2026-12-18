@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ParaSim · 波动与分层</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff2f4;color:#142c40;font:15px/1.65 "Microsoft YaHei UI",sans-serif}
+header{background:#142c40;color:white;padding:17px 5%;display:flex;gap:24px;align-items:center}
+header b{font:bold 23px Consolas,monospace}header a{color:#75e2c7}
+main{width:min(1060px,93%);margin:28px auto}h1{font-size:clamp(22px,3vw,30px);margin:0}h2{font-size:17px;margin:0 0 12px}
+p{color:#4c6474;margin:8px 0 18px}a{color:#126759}
+section{background:white;border:1px solid #d8e0e5;border-radius:10px;padding:22px;margin-bottom:14px}
+.controls{display:flex;align-items:center;flex-wrap:wrap;gap:20px}
+label{color:#4c6474;font-size:13px}label:first-child{flex:1;min-width:190px}
+input{accent-color:#137f73;width:100%;display:block;cursor:pointer}
+output{font:bold 20px Consolas;color:#137f73;float:right}
+select{display:block;padding:7px 12px;border:1px solid #bbcbd4;background:white;color:#142c40;border-radius:6px;font:inherit}
+.plot{display:grid;grid-template-columns:1fr 1fr;gap:30px}
+.line{display:grid;grid-template-columns:80px 1fr 65px;align-items:center;margin:14px 0;font-size:13px}
+.line b{text-align:right;font: bold 15px Consolas}.line div{background:#f1f4f6}
+i{display:block;height:20px;transition:width .15s}
+#result{padding:12px;background:#edf6f4;margin:0;color:#13594e}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right}
+td,th{padding:9px 8px;border-bottom:1px solid #e5ebee;font:15px Consolas,monospace}
+th,td:first-child{font:13px sans-serif}td:first-child,th:first-child{text-align:left}
+small{color:#4c6474}footer{display:flex;gap:20px;flex-wrap:wrap}
+@media(max-width:740px){.plot{grid-template-columns:1fr;gap:8px}section{padding:15px}.controls{gap:12px}label:first-child{flex-basis:100%}}
+</style>
+<header><b>ParaSim</b><a href="../index.html">← 返回流水线实验台</a></header>
+<main>
+<h1>预测错了波动位置，分层策略还有效吗？</h1>
+<p>四个阶段中有一个出现计算波动。调整预测命中率，比较三种固定划分的模拟训练耗时。每次误判时，其他三个位置等可能。</p>
+<section class="controls">
+<label>假设的定位命中率 <output id="value" for="hit">75%</output>
+<input type="range" id="hit" min="0" max="100" value="75"></label>
+<label>调度方式<select id="mode"><option value="">全部</option><option>1F1B</option><option>GPipe</option></select></label>
+<label>微批数<select id="batches"><option value="">全部</option><option>2</option><option>8</option></select></label>
+<label>带宽 GB/s<select id="bandwidth"><option value="">全部</option><option>1</option><option>25</option></select></label>
+<label>预测波动位置<select id="predicted"><option value="">全部</option><option value="0">GPU 0</option><option value="1">GPU 1</option><option value="2">GPU 2</option><option value="3">GPU 3</option></select></label>
+</section>
+<section>
+<div class="plot"><div><h2>尾部耗时 · ms</h2><div id="tail"></div></div>
+<div><h2>平均耗时 · ms</h2><div id="mean"></div></div></div>
+<p id="result" aria-live="polite"></p>
+</section>
+<section><h2>位置判断对尾部耗时的影响</h2>
+<div class="scroll"><table><thead><tr><th>分层目标</th><th>预测正确 ms</th><th>预测错误 ms</th><th>加权 ms</th><th>各阶段层数</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p>均值优先和尾部优先都假设预测位置正确。位置加权策略在规划时固定给预测位置 75% 的权重。滑块只改变评估权重，所有策略的划分保持不变。</p>
+<small>每种实际位置先求最慢 20% 轮次的平均耗时，再按命中率加权。实验使用两轮新采集的单卡波动样本驱动四阶段模拟，未测量真实多卡通信。选择全部条件时各配置等权。</small>
+</section>
+<footer><a href="location.csv">位置实验数据</a><a href="scores.csv">主实验数据</a><a href="sensitivity.csv">敏感性分析</a></footer>
+</main>
+<script src="data.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const names={mean:"均值优先",tail:"尾部优先",mixed:"位置加权"};
+const colors={mean:"#31589a",tail:"#c46b25",mixed:"#137f73"};
+function render(){
+  const p=Number(el("hit").value)/100;
+  el("value").textContent=el("hit").value+"%";
+  const subset=observations.filter(r=>["mode","batches","bandwidth","predicted"].every(k=>
+    el(k).value==="" || String(r[k])===el(k).value));
+  const scores=Object.keys(names).map(method=>{
+    const data=subset.filter(r=>r.method===method);
+    function avg(hit,key){
+      const rows=data.filter(r=>(r.actual===r.predicted)===hit);
+      return rows.reduce((v,r)=>v+r[key],0)/rows.length;
+    }
+    const split=new Set(data.map(r=>r.split));
+    const a=avg(true,"tail"),b=avg(false,"tail");
+    return {method,a,b,tail:p*a+(1-p)*b,mean:p*avg(true,"mean")+(1-p)*avg(false,"mean"),
+      split:split.size===1?data[0].split:split.size+" 种划分"};
+  });
+  const max=Math.max(...scores.map(s=>s.tail));
+  for(const k of ["tail","mean"]) el(k).innerHTML=scores.map(s=>
+    '<div class="line">'+names[s.method]+'<div><i style="background:'+colors[s.method]+';width:'+100*s[k]/max+'%"></i></div><b>'+s[k].toFixed(2)+'</b></div>').join("");
+  el("rows").innerHTML=scores.map(s=>'<tr><td>'+names[s.method]+'</td>'+
+    [s.a,s.b,s.tail].map(v=>'<td>'+v.toFixed(2)+'</td>').join("")+'<td>'+s.split+'</td></tr>').join("");
+  const min=Math.min(...scores.map(s=>s.tail));
+  const winners=scores.filter(s=>s.tail-min<1e-7).map(s=>names[s.method]);
+  el("result").textContent="当前 "+subset.length/12+" 组配置中，加权尾部耗时最低的策略为"+winners.join("、")+"，耗时 "+min.toFixed(2)+" ms。";
+}
+document.querySelectorAll("input,select").forEach(e=>e.oninput=render);
+render();
+</script>
+</html>
