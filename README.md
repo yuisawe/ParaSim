@@ -1,5 +1,7 @@
 # ParaSim
 
+Licensed under the [MIT License](LICENSE).
+
 [中文说明](README.zh-CN.md) · [Experiment guide](docs/REPRODUCE.md) · [Contributing](CONTRIBUTING.md)
 
 ParaSim is an offline simulator for pipeline-parallel Transformer training on heterogeneous accelerators. It answers a practical question: when a stage slows down, is a new layer placement worth the cost of moving model state?

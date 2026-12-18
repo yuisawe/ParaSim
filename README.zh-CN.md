@@ -1,5 +1,7 @@
 # ParaSim
 
+本项目采用 [MIT 许可证](LICENSE)。
+
 A dependency-free pipeline training simulator for heterogeneous accelerators. Compare GPipe and synchronous 1F1B, inspect the event timeline, and check layer placements against exhaustive search. Cluster results are synthetic. A separate RTX 4060 Laptop microbenchmark validates single-stage interpolation.
 
 **面向异构 GPU 集群的大模型流水线并行训练模拟与负载均衡研究**
