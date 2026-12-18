@@ -1,78 +1,56 @@
 # ParaSim
 
-A dependency-free pipeline training simulator for heterogeneous accelerators. Compare GPipe and synchronous 1F1B, inspect the event timeline, and check layer placements against exhaustive search. Cluster results are synthetic. A separate RTX 4060 Laptop microbenchmark validates single-stage interpolation.
+[中文说明](README.zh-CN.md) · [Experiment guide](docs/REPRODUCE.md) · [Contributing](CONTRIBUTING.md)
 
-**面向异构 GPU 集群的大模型流水线并行训练模拟与负载均衡研究**
+ParaSim is an offline simulator for pipeline-parallel Transformer training on heterogeneous accelerators. It answers a practical question: when a stage slows down, is a new layer placement worth the cost of moving model state?
 
-下载仓库，解压后双击 [index.html](index.html) 即可离线运行。修改微批数为 2，点击「运行模拟」，对比动态规划和局部搜索的层数分布。悬停查看事件时间，导出 JSON 可获取配置、事件依赖和逐卡指标。界面编号从 1 开始显示微批，JSON 中从 0 开始。
+Open **index.html** from a local checkout in a modern browser. The interface is in Simplified Chinese. No server, GPU, package install, or external API is required for playback.
 
-![ParaSim 默认配置与流水线时间轴](preview.png)
+![Pipeline timeline and memory estimates](preview.png)
 
-## 策略切换与迁移成本
+## What to try
 
-[交互演示](selection/index.html) · [时间顺序验证与压力实验](selection/README.md)
+| Local page | Experiment |
+|---|---|
+| [Pipeline timeline](index.html) | Compare synchronous GPipe and 1F1B. Set the microbatch count to 2 and compare the dynamic program with local search. |
+| [Scaling](index.html#scale) | Replay 24 cases with 4, 8, or 16 stages. Export the chosen event graph and placement history as JSON. |
+| [Calibration](calibration/report.html) | Inspect single-GPU timing samples and errors on held-out sequence lengths. |
+| [Placement uncertainty](risk/index.html) | Change the assumed probability of locating the unstable stage correctly. |
+| [Slowdown bounds](adaptive/index.html) | Move a single stage from 0.5 to 3 times its nominal compute time. |
+| [Switching costs](selection/index.html) | Replay chronological decisions with and without model-state transfers. |
 
-用 21 轮单卡观测选择方案，再用后续 63 轮验证。三轮新采样都保留了无波动优化。另设合成慢轮次，比较直接切换与先估计迁移成本的差异。
+## Main findings
 
-## 规模实验
+- In the [24 scaling cases](scale/results.csv), optimizing the slowest 20% of simulated iterations cut weighted tail time by 4.23% on average relative to a compute-balancing dynamic program. Against a nominal-time search with the same budget, it **increased** tail time by 0.90% on average.
+- In [three fresh traces](selection/results.csv), a policy that observed 21 iterations before choosing a placement kept the nominal plan in all 72 replays. The replays share three traces.
+- In an [exploratory stress test](selection/online.csv) with slow iterations starting after the observation window, rolling decisions saved 2.46% over a one-time decision before migration costs. Charging for movement turned that into a 0.48% loss. Estimating the cost before switching yielded a 0.54% saving under the same synthetic assumptions.
 
-[打开规模实验](index.html#scale) · [方法和结果](scale/README.md) · [下载数据](scale/results.csv)
+Only single-GPU timings were measured on an RTX 4060 Laptop GPU. Cluster compute rates, interconnects, stage slowdowns, and migration are modeled. None of these percentages measures a production cluster speedup.
 
-在实验台切换至「规模实验」，可回放 32、64、128 层模型的 24 组模拟。尾部优化相比动态规划平均减少 4.23% 的尾部耗时，但比相同预算的无波动优化平均慢 0.90%。该结果来自单卡相对波动驱动的多阶段模拟。
+## Reproduce
 
-## 分层压力测试
-
-[离线交互实验](adaptive/index.html) · [方法、区间判据与验证](adaptive/README.md)
-
-在固定通信和单阶段耗时倍率 0.5–3 的模拟条件下，限制候选划分相对基线的最大退化。独立测试中，位置加权策略的最大退化为 20.69%，加入均值及区间约束后为 2.06%。这批样本的平均和尾部耗时仍以均值基线最低。
-
-## 性能波动实验
-
-[实验结果和反例](risk/README.md) · [离线交互对比](risk/index.html)
-
-用 RTX 4060 Laptop 的相对耗时波动驱动四阶段模拟。调节波动位置的预测命中率，查看均值优先、尾部优先和位置加权三种方法的取舍。第二批独立采样中，按 75% 命中率评估时，均值优先的加权尾部耗时最低。
-
-## 研究问题
-
-最小化最慢阶段的计算时间，能否同时最小化有限微批下整轮训练的时间？流水线启动、排空和传输都会影响结果。我们固定设备顺序和调度方式，用同一模拟器枚举全部连续切分，检验分层算法与模拟最优值的差距。
-
-[单卡校准与 384 组异构实验](EXPERIMENTS.md) · [原始 CUDA 样本](calibration/samples.json) · [校准报告](calibration/report.html)
-
-## 复现
-
-在项目目录使用 Node.js 22+，无需 npm 安装。测试环境为 Node.js 24。
+Use Node.js 24. Run both commands at the repository root.
 
 ~~~sh
 node --test
-node experiment.js
+node tools/reproduce.js
 ~~~
 
-第二条命令向标准输出写出 CSV。对照 [results.csv](results.csv) 检查所有 64 行数据。修改 [sim.js](sim.js) 的 defaults 或 [experiment.js](experiment.js) 的参数网格可扩展实验。穷举规模为 C(L−1,P−1)，仅适合小规模。默认网格的预算足够容纳各方案。
+The second command replays the experiments in a temporary directory and checks generated artifacts against the committed versions. See [the guide](docs/REPRODUCE.md) for data provenance and optional CUDA collection.
 
-## 第一轮合成实验
+## Minimal example
 
-4 个阶段有效算力依次为 40、20、30、10 TFLOP/s，每卡 8 GiB，每微批 1 条长度 512 的序列，隐藏维度 1024，延迟 5 μs。层数取 12、24，微批数取 2、8，单向带宽取 1、25 GB/s，调度取 GPipe、1F1B。每个配置比较 4 种分层方案。gap_pct 为相对同配置穷举最短耗时的百分比差距。
+~~~js
+const {defaults, plan, simulate} = require("./sim");
+const config = {...defaults, speeds: [40, 20, 30, 10], batches: 2};
+const split = plan(config, "1F1B");
+if (!split) throw Error("No placement fits this memory budget");
+const result = simulate(config, "1F1B", split);
+console.log(split, result.ms, result.peak, result.utilization);
+~~~
 
-| 24 层，25 GB/s | 微批数 | 动态规划 ms | 局部搜索 ms | 穷举 ms |
-|---|---:|---:|---:|---:|
-| 1F1B | 2 | 47.7410 | 42.0637 | 42.0637 |
-| 1F1B | 8 | 110.2326 | 110.2326 | 110.2060 |
-| GPipe | 2 | 49.8348 | 47.0431 | 46.3452 |
+Compute rates are effective TFLOP/s. Results use milliseconds, GiB, and a compute duty fraction. Each stage owns one serial compute stream. Adjacent links are independent in each direction. Fixed event order reduces timing to the longest path of a dependency graph. See [model assumptions](README.zh-CN.md) and [limitations](docs/REPRODUCE.md).
 
-在微批数为 2 的 1F1B 案例，局部搜索把层数从 10/5/7/2 调到 13/1/9/1，缩短了整轮耗时，但估算峰值显存从 2.03 升至 2.64 GiB。微批数为 8 时，单层移动未能改善动态规划结果。16 组中局部搜索有 13 组在四位小数精度下达到穷举最优，最大差距为 1.51%。这些结果只适用于此参数网格和模型。
+## Research context
 
-## 实现与假设
-
-- **事件图**。每个阶段绑定一张卡和一个串行计算流。前向激活向下游发送，反向梯度向上游发送。同方向 FIFO，双向独立，异步发送可与计算重叠。事件在所有依赖完成后立即开始，按拓扑序求最长路径。每轮从空流水线开始，止于最后一次反向计算结束。
-- **调度**。GPipe 先执行所有前向，再按微批到达顺序反向。同步 1F1B 在阶段 r（从 0 起）预热 min(M,P−r−1) 次，随后交替前向和反向，最后排空。M 为微批数，P 为阶段数。两者均无跨轮权重更新。
-- **计算与链路**。简化为同构的稠密 Transformer 层，MLP 扩展比为 4。序列长 S、隐藏维 H 时，每层前向近似 24SH²+4S²H FLOP，反向为两倍。耗时等于工作量除以假设的有效算力。每次传输 2SH 字节，耗时为固定延迟加数据量除以链路带宽。
-- **显存**。每层按 12H² 个参数、混合精度 Adam 每参数共 16 字节估算状态。每层每微批保留激活按 16SH 字节假设，从前向到反向完成。最大活跃微批数为 GPipe 的 M 或 1F1B 的 min(M,P−r)。未计入词嵌入、输出头、通信缓冲、临时空间和碎片，预算判定无法保证实机可运行。
-- **指标**。计算占比为所有阶段计算时间之和除以卡数与整轮时间的乘积，空闲包含等待通信。吞吐量为 MS 除以整轮秒数。没有模拟优化器更新、数据并行同步、共享网络拥塞和实际 GPU 内核占用率。
-- **分层**。均分将余数优先分配给靠前阶段。动态规划对前 r 个阶段放置 l 层的状态，在满足显存预算的切分中最小化最大单阶段计算时间。局部搜索以此为种子，每轮枚举从任一阶段移一层至另一阶段后的全部连续划分，选取整轮耗时改善最大的可行解，至多 8 轮。局部搜索没有全局最优保证。
-- **验证**。[测试](sim.test.js) 检查近零通信时的同构闭式结果、单微批解析时间、事件依赖、资源互斥、激活存活数与小规模穷举。穷举和算法共用模拟器，无法独立证明物理模型准确。
-
-## 研究定位与下一步
-
-[PipeDream](https://arxiv.org/abs/1806.03377) 已研究流水线划分与调度，[HetPipe](https://arxiv.org/abs/2005.14038) 已研究异构 GPU 训练。[PyTorch 的流水线接口](https://docs.pytorch.org/docs/main/distributed/pipelining.html) 提供 GPipe 和 1F1B 等参考实现。当前实现采用同步调度，没有实现 PipeDream 的权重版本管理。尚未确立论文创新性。
-
-已完成 RTX 4060 Laptop 四层单卡微基准和留出长度验证。后续需要独立重复采样和真实多卡轨迹，验证通信与整轮预测。
+[GPipe](https://arxiv.org/abs/1811.06965), [DAPPLE](https://arxiv.org/abs/2007.01045), [HetPipe](https://arxiv.org/abs/2005.14038), and [Alpa](https://arxiv.org/abs/2201.12023) motivate the questions studied here. ParaSim isolates contiguous layer placement with fixed stage order. It does not reproduce these systems in full.
