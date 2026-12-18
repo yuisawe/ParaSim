@@ -61,3 +61,12 @@ test("invalid inputs",()=>{
   assert.throws(()=>simulate(defaults,"GPipe",[24]));
   assert.throws(()=>simulate(defaults,"unknown",[6,6,6,6]));
 });
+test("local profile interpolates times separately and rejects extrapolation",()=>{
+  const c = {...defaults, speeds:[1],batches:1,layers:4,tokens:256,
+    profile:{hidden:1024,points:[[128,1,3,1000],[384,3,4,3000]]}};
+  close(simulate(c,"1F1B",[4]).ms,22);
+  close(costs(c).saved*2**30,2000);
+  assert.throws(()=>costs({...c,tokens:512}));
+  assert.throws(()=>costs({...c,hidden:2048}));
+  assert.throws(()=>costs({...c,speeds:[1,2]}));
+});

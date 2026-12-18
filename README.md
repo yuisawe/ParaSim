@@ -1,6 +1,6 @@
 # ParaSim
 
-A dependency-free pipeline training simulator for heterogeneous accelerators. Compare GPipe and synchronous 1F1B, inspect the event timeline, and check layer placements against exhaustive search. All shipped results are synthetic.
+A dependency-free pipeline training simulator for heterogeneous accelerators. Compare GPipe and synchronous 1F1B, inspect the event timeline, and check layer placements against exhaustive search. Cluster results are synthetic. A separate RTX 4060 Laptop microbenchmark validates single-stage interpolation.
 
 **面向异构 GPU 集群的大模型流水线并行训练模拟与负载均衡研究**
 
@@ -11,6 +11,8 @@ A dependency-free pipeline training simulator for heterogeneous accelerators. Co
 ## 研究问题
 
 最小化最慢阶段的计算时间，能否同时最小化有限微批下整轮训练的时间？流水线启动、排空和传输都会影响结果。我们固定设备顺序和调度方式，用同一模拟器枚举全部连续切分，检验分层算法与模拟最优值的差距。
+
+[单卡校准与 384 组异构实验](EXPERIMENTS.md) · [原始 CUDA 样本](calibration/samples.json) · [校准报告](calibration/report.html)
 
 ## 复现
 
@@ -49,4 +51,4 @@ node experiment.js
 
 [PipeDream](https://arxiv.org/abs/1806.03377) 已研究流水线划分与调度，[HetPipe](https://arxiv.org/abs/2005.14038) 已研究异构 GPU 训练。[PyTorch 的流水线接口](https://docs.pytorch.org/docs/main/distributed/pipelining.html) 提供 GPipe 和 1F1B 等参考实现。当前实现采用同步调度，没有实现 PipeDream 的权重版本管理。尚未确立论文创新性。
 
-下一步先在 RTX 4060 上测量单层前向、反向耗时和保存激活量，留出未参与拟合的序列长度报告误差。再引入独立多卡轨迹验证通信和整轮预测，比较不同设备排列、显存压力和微批数下的策略差距。单卡测量不能替代多卡验证。
+已完成 RTX 4060 Laptop 四层单卡微基准和留出长度验证。后续需要独立重复采样和真实多卡轨迹，验证通信与整轮预测。

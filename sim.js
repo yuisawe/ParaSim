@@ -30,13 +30,31 @@ const ParaSim = (() => {
     return ops;
   }
 
+  function interpolate(profile,h,s) {
+    const points = profile.points;
+    if (h !== profile.hidden || !Array.isArray(points) || points.length < 2 ||
+        !points.every((row,i) => Array.isArray(row) && row.length===4 &&
+          row.every(x => Number.isFinite(x) && x>0) && (!i || row[0]>points[i-1][0])))
+      throw Error("Incompatible calibration profile");
+    if (s<points[0][0] || s>points.at(-1)[0]) throw Error("Outside calibration range");
+    const i = points.findIndex(row=>row[0]>=s);
+    if (points[i][0]===s) return points[i].slice(1);
+    const a = points[i-1], b = points[i];
+    const w = (s-a[0])/(b[0]-a[0]);
+    return a.slice(1).map((x,j)=>x+w*(b[j+1]-x));
+  }
+
   function costs(c) {
     const h = c.hidden, s = c.tokens;
+    const forward = c.speeds.map(t => (24*s*h*h + 4*s*s*h) / (t*1e9));
+    const times = c.profile ? interpolate(c.profile,h,s) : null;
+    if (times && c.speeds.length !== 1) throw Error("Local profile requires a single stage");
     return {
-      forward: c.speeds.map(t => (24*s*h*h + 4*s*s*h) / (t*1e9)),
+      forward: times ? [times[0]] : forward,
+      backward: times ? [times[1]] : forward.map(t => 2*t),
       transfer: c.latency/1000 + 2*s*h/(c.bandwidth*1e6),
       state: 12*h*h*16 / 2**30,
-      saved: 16*s*h / 2**30
+      saved: (times ? times[2] : 16*s*h) / 2**30
     };
   }
 
@@ -61,11 +79,11 @@ const ParaSim = (() => {
         const forward = kind === "F";
         live += forward ? 1 : -1;
         peak = Math.max(peak, live);
-        prev = task(r,kind,b,k.forward[r]*n*(forward ? 1 : 2),prev,
+        prev = task(r,kind,b,n*(forward ? k.forward[r] : k.backward[r]),prev,
                     forward ? null : ops.F[b]);
         ops[kind][b] = prev;
       }
-      return {ops, peak, gib:n*(k.state + peak*k.saved), busy:3*m*n*k.forward[r]};
+      return {ops, peak, gib:n*(k.state + peak*k.saved), busy:m*n*(k.forward[r]+k.backward[r])};
     });
     for (let r = 0; r < p; r++) {
       for (const kind of ["F","B"]) {
