@@ -8,6 +8,12 @@ A dependency-free pipeline training simulator for heterogeneous accelerators. Co
 
 ![ParaSim 默认配置与流水线时间轴](preview.png)
 
+## 分层压力测试
+
+[离线交互实验](adaptive/index.html) · [方法、区间判据与验证](adaptive/README.md)
+
+在固定通信和单阶段耗时倍率 0.5–3 的模拟条件下，限制候选划分相对基线的最大退化。独立测试中，位置加权策略的最大退化为 20.69%，加入均值及区间约束后为 2.06%。这批样本的平均和尾部耗时仍以均值基线最低。
+
 ## 性能波动实验
 
 [实验结果和反例](risk/README.md) · [离线交互对比](risk/index.html)

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ParaSim · 分层压力测试</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142c40;background:#eff2f4;font:15px/1.6 "Microsoft YaHei UI",sans-serif}
+header{background:#142c40;color:white;padding:16px 5%;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+header b{font:bold 23px Consolas}header a{color:#75e2c7}
+main{max-width:1060px;width:94%;margin:24px auto}h1{font-size:25px;margin:0}p{margin:7px 0 16px;color:#536b7d}
+section{background:white;border:1px solid #d8e0e5;border-radius:10px;margin:14px 0;padding:18px 22px}
+.controls{display:flex;gap:14px;flex-wrap:wrap;align-items:center}label{font-size:13px;color:#456175;flex:1;min-width:95px}
+label:last-child{flex:2;min-width:200px}select{display:block;background:white;color:#142c40;width:100%;padding:7px;border:1px solid #bbcbd4;border-radius:6px;margin-top:4px}
+input{width:100%;accent-color:#127565;cursor:pointer}output{float:right;font:bold 18px Consolas;color:#127565}
+.scroll{overflow:auto}svg,table{width:100%;min-width:650px}svg{display:block;font:13px Consolas,monospace}
+table{text-align:right;border-collapse:collapse}th,td{border-bottom:1px solid #e5ebee;padding:8px}
+td{font:15px Consolas,monospace}td:first-child,th:first-child{text-align:left}th,td:first-child{font:14px "Microsoft YaHei UI",sans-serif}
+i{display:inline-block;width:11px;height:11px;margin-right:8px;border-radius:2px}
+#verdict{background:#e7f6f0;color:#16564a;padding:12px;margin:12px 0 0}small{color:#546a7c}a{color:#126759}
+</style>
+<header><b>ParaSim</b><a href="../index.html">流水线实验台</a><a href="../risk/index.html">波动实验</a></header>
+<main>
+<h1>分层压力测试</h1>
+<p>改变一个阶段的计算耗时，对比四种划分的整轮模拟时间。倍率 2 表示该阶段前向和反向耗时都翻倍。</p>
+<section class="controls">
+<label>调度<select id="mode"><option>GPipe</option><option>1F1B</option></select></label>
+<label>微批数<select id="batches"><option>2</option><option>8</option></select></label>
+<label>带宽 GB/s<select id="bandwidth"><option>25</option><option>1</option></select></label>
+<label>预测波动位置<select id="pred"></select></label>
+<label>实际波动位置<select id="actual"></select></label>
+<label>耗时倍率<output id="factor" for="x"></output><input id="x" type="range" min="50" max="300" value="165"></label>
+</section>
+<section>
+<b>相对基线的耗时变化</b>　<small>负值表示更快，红色虚线标示 +5% 上限</small>
+<div class="scroll"><svg viewBox="0 0 940 260" role="img" aria-label="分层策略随计算耗时变化的曲线"></svg>
+<table><thead><tr><th>策略</th><th>各阶段层数</th><th>整轮耗时 ms</th><th>相对基线</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="verdict" aria-live="polite"></p>
+</section>
+<small>默认算力 40 / 20 / 30 / 10 TFLOP/s，24 层，每卡 8 GiB。模型只允许单个阶段波动，通信耗时固定。策略按历史样本离线选择，曲线由模拟器实时计算，重合时后绘制的线覆盖前一条。<a href="results.csv">查看独立测试数据</a></small>
+</main>
+<script src="../sim.js"></script><script src="choices.js"></script>
+<script src="ui.js"></script>
+</html>
